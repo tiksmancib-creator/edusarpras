@@ -21,7 +21,7 @@ import {
   isSyncConfigured,
   SUPABASE_SETUP_SQL,
 } from '../../sync/syncService';
-import { formatShortDateID } from '../../utils/dateUtils';
+import { formatShortDateID, getTodayLocalDateString } from '../../utils/dateUtils';
 
 export type DataModalTab = 'sync' | 'backup' | 'rombels';
 
@@ -76,10 +76,16 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab);
-      setDraftSync(syncConfig);
       setFeedback(null);
+      setEditingSchedules({});
     }
-  }, [isOpen, initialTab, syncConfig]);
+  }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setDraftSync(syncConfig);
+    }
+  }, [isOpen, syncConfig]);
 
   if (!isOpen) return null;
 
@@ -125,7 +131,7 @@ export const DataManagementModal: React.FC<DataManagementModalProps> = ({
       const blob = new Blob([json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const dateStr = getTodayLocalDateString();
       a.href = url;
       a.download = `edusarpas-backup-${dateStr}.json`;
       document.body.appendChild(a);

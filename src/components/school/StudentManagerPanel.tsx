@@ -239,11 +239,11 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
 
       {/* Chip Sebaran Siswa 14 Rombel */}
       <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-soft">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           <button
             type="button"
             onClick={() => setSelectedRombel('ALL')}
-            className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+            className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold transition sm:py-1.5 ${
               selectedRombel === 'ALL'
                 ? 'bg-indigo-600 text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -259,7 +259,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
                 key={r.id}
                 type="button"
                 onClick={() => setSelectedRombel(r.id)}
-                className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold tabular-nums transition ${
+                className={`shrink-0 rounded-xl px-2.5 py-2 text-xs font-semibold tabular-nums transition sm:py-1.5 ${
                   active
                     ? 'bg-indigo-600 text-white'
                     : count > 0
@@ -273,14 +273,14 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
           })}
         </div>
 
-        <div className="relative mt-3">
+        <div className="relative mt-2.5">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari nama siswa atau NIS..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-base focus:border-indigo-500 focus:bg-white focus:outline-none sm:text-sm"
           />
         </div>
       </div>
@@ -366,8 +366,53 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <>
+            {/* Kartu Mobile (bebas scroll samping) */}
+            <div className="divide-y divide-slate-100 sm:hidden">
+              {filteredStudents.map((stu) => (
+                <div
+                  key={stu.id}
+                  className="flex items-center justify-between gap-2 p-3.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="shrink-0 rounded-lg bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
+                        {stu.rombelId}
+                      </span>
+                      <p className="truncate text-sm font-bold text-slate-900">
+                        {stu.name}
+                      </p>
+                    </div>
+                    <p className="mt-1 font-mono text-[11px] text-slate-500">
+                      NIS: {stu.nis} {stu.gender ? `• ${stu.gender}` : ''}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(stu)}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-indigo-600"
+                      title="Edit siswa"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRequestDeleteStudent(stu)}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                      title="Hapus siswa"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Tabel Desktop */}
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Rombel</th>
@@ -417,8 +462,9 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>

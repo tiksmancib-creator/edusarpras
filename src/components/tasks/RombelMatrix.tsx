@@ -155,7 +155,7 @@ export const RombelMatrix: React.FC<RombelMatrixProps> = ({
             type="button"
             onClick={() => openEditor(item)}
             title="Catatan / tenggat per rombel"
-            className={`ml-1 rounded-lg p-1 transition ${
+            className={`ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${
               hasMeta
                 ? 'text-indigo-600 hover:bg-indigo-100'
                 : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
@@ -164,7 +164,7 @@ export const RombelMatrix: React.FC<RombelMatrixProps> = ({
             {hasMeta ? (
               <MessageSquareText className="h-3.5 w-3.5" />
             ) : (
-              <Pencil className="h-3 w-3" />
+              <Pencil className="h-3.5 w-3.5" />
             )}
           </button>
         )}
@@ -235,7 +235,7 @@ export const RombelMatrix: React.FC<RombelMatrixProps> = ({
           <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Kelas X ({gradeXItems.filter((i) => i.completed).length}/{gradeXItems.length})
           </p>
-          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6">
             {gradeXItems.map(renderChip)}
           </div>
         </div>
@@ -247,7 +247,7 @@ export const RombelMatrix: React.FC<RombelMatrixProps> = ({
           <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Kelas XI ({gradeXIItems.filter((i) => i.completed).length}/{gradeXIItems.length})
           </p>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 md:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6">
             {gradeXIItems.map(renderChip)}
           </div>
         </div>

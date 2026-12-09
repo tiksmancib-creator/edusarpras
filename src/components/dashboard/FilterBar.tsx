@@ -1,5 +1,5 @@
-import React from 'react';
-import { CalendarRange, Search, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { CalendarRange, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ALL_CATEGORIES, QuickFilter, Rombel, TaskCategory } from '../../types/task';
 
 interface FilterBarProps {
@@ -18,7 +18,7 @@ interface FilterBarProps {
 }
 
 const FILTER_TABS: Array<{ id: QuickFilter; label: string }> = [
-  { id: 'ALL', label: 'Semua Aktif' },
+  { id: 'ALL', label: 'Semua' },
   { id: 'INFORMATIKA', label: 'Informatika' },
   { id: 'SARPRAS', label: 'Sarpras' },
   { id: 'BLOCKED', label: 'Blocked' },
@@ -39,11 +39,17 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   onToggleSelectionMode,
   counts,
 }) => {
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const activeAdvancedCount =
+    (categoryFilter !== 'ALL' ? 1 : 0) +
+    (rombelFilter !== 'ALL' && activeFilter !== 'SARPRAS' ? 1 : 0) +
+    (selectionMode ? 1 : 0);
+
   return (
     <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-soft">
-      {/* Quick Filter Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Baris Pill Filter Horizontal (1 baris rapi di HP & Desktop) */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="no-scrollbar flex flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
           {FILTER_TABS.map((tab) => {
             const isActive = activeFilter === tab.id;
             return (
@@ -51,7 +57,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => onFilterChange(tab.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
                   isActive
                     ? tab.id === 'BLOCKED'
                       ? 'bg-amber-600 text-white shadow-sm'
@@ -64,9 +70,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                 <span>{tab.label}</span>
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                    isActive
-                      ? 'bg-white/20 text-white'
-                      : 'bg-white text-slate-600'
+                    isActive ? 'bg-white/20 text-white' : 'bg-white text-slate-600'
                   }`}
                 >
                   {counts[tab.id]}
@@ -79,7 +83,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         <button
           type="button"
           onClick={onToggleSelectionMode}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+          className={`hidden shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition sm:inline-flex ${
             selectionMode
               ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
               : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -90,34 +94,59 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         </button>
       </div>
 
-      {/* Search & Category */}
-      <div className="flex flex-col gap-2 sm:flex-row">
+      {/* Baris Cari + Tombol Filter Lanjutan di Mobile */}
+      <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Cari judul tugas, lokasi lab, atau kelas (misal: X-7)..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
+            placeholder="Cari tugas, lab, atau kelas (mis. X-7)..."
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-base text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none sm:text-sm"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => onSearchChange('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700"
               aria-label="Hapus pencarian"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
             </button>
           )}
         </div>
 
+        <button
+          type="button"
+          onClick={() => setMobileFiltersOpen((prev) => !prev)}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition sm:hidden ${
+            mobileFiltersOpen || activeAdvancedCount > 0
+              ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+              : 'border-slate-200 bg-slate-50 text-slate-700'
+          }`}
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          <span>Filter</span>
+          {activeAdvancedCount > 0 && (
+            <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+              {activeAdvancedCount}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Filter Kategori, Rombel & Geser Jadwal (selalu tampil di >=sm, toggle di mobile) */}
+      <div
+        className={`${
+          mobileFiltersOpen ? 'grid' : 'hidden'
+        } grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center`}
+      >
         <select
           value={categoryFilter}
           onChange={(e) => onCategoryChange(e.target.value as TaskCategory | 'ALL')}
           aria-label="Filter kategori"
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-44"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base font-medium text-slate-700 focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-44 sm:text-sm"
         >
           <option value="ALL">Semua Kategori</option>
           {ALL_CATEGORIES.map((cat) => (
@@ -132,7 +161,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             value={rombelFilter}
             onChange={(e) => onRombelFilterChange(e.target.value)}
             aria-label="Filter rombel belum selesai"
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-48"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base font-medium text-slate-700 focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-48 sm:text-sm"
           >
             <option value="ALL">Semua Rombel (14)</option>
             {rombels.map((rombel) => (
@@ -142,6 +171,19 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             ))}
           </select>
         )}
+
+        <button
+          type="button"
+          onClick={onToggleSelectionMode}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition sm:hidden ${
+            selectionMode
+              ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+              : 'border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <CalendarRange className="h-4 w-4" />
+          {selectionMode ? 'Selesai Pilih Banyak' : 'Geser Jadwal Cepat (Pilih Banyak)'}
+        </button>
       </div>
     </div>
   );

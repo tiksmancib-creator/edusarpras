@@ -96,18 +96,18 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 
   return (
     <article
-      className={`rounded-2xl border p-4 shadow-soft transition-all ${cardAccentClass} ${
+      className={`rounded-2xl border p-3.5 shadow-soft transition-all sm:p-4 ${cardAccentClass} ${
         selected ? 'ring-2 ring-indigo-500 border-indigo-400' : ''
       }`}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-2.5 sm:gap-3">
         {/* Checkbox pilih untuk Bulk Reschedule / status cepat */}
         {selectionMode ? (
           <button
             type="button"
             onClick={() => onToggleSelect(task.id)}
             aria-label={`Pilih tugas ${task.title}`}
-            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs font-bold transition ${
+            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-xs font-bold transition sm:h-6 sm:w-6 ${
               selected
                 ? 'border-indigo-600 bg-indigo-600 text-white'
                 : 'border-slate-300 bg-white hover:border-indigo-500'
@@ -121,7 +121,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             onClick={() => onSetStatus(task.id, isDone ? 'ACTIVE' : 'DONE')}
             title={isDone ? 'Aktifkan kembali' : 'Tandai selesai'}
             aria-label={isDone ? 'Aktifkan kembali' : 'Tandai selesai'}
-            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition ${
+            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition sm:h-6 sm:w-6 ${
               isDone
                 ? 'border-emerald-500 bg-emerald-500 text-white hover:bg-emerald-600'
                 : 'border-slate-300 bg-white text-transparent hover:border-emerald-500 hover:text-emerald-500'
@@ -320,7 +320,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggleEmergency(task.id)}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                     task.isEmergency
                       ? 'bg-rose-100 text-rose-800 hover:bg-rose-200'
                       : 'bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700'
@@ -335,14 +335,14 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                 <button
                   type="button"
                   onClick={handleQuickBlock}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
                     isBlocked
                       ? 'bg-amber-100 text-amber-800 hover:bg-amber-200'
                       : 'bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-800'
                   }`}
                 >
                   <Ban className="h-3.5 w-3.5" />
-                  {isBlocked ? 'Buka Blocked' : 'Tandai Blocked'}
+                  {isBlocked ? 'Buka Blocked' : 'Blocked'}
                 </button>
               )}
             </div>
@@ -351,7 +351,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
               <button
                 type="button"
                 onClick={() => onEdit(task)}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
               >
                 <Pencil className="h-3.5 w-3.5" />
                 Ubah
@@ -359,7 +359,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenDetail(task.id)}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
               >
                 <Eye className="h-3.5 w-3.5" />
                 Detail

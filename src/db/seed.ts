@@ -6,7 +6,11 @@ import {
   TeachingJournal,
 } from '../types/school';
 import { Rombel, RombelProgressItem, TargetPreset, TaskItem } from '../types/task';
-import { daysFromNowAtHourIso, hoursFromNowIso } from '../utils/dateUtils';
+import {
+  daysFromNowAtHourIso,
+  getTodayLocalDateString,
+  hoursFromNowIso,
+} from '../utils/dateUtils';
 
 const SEED_FLAG_KEY = 'edusarpas_taskflow_seeded_v1';
 const ACADEMIC_SEED_FLAG_KEY = 'edusarpas_academic_seeded_v1';
@@ -282,7 +286,7 @@ export function createSeedAcademicRecords(): {
   grades: ActivityGradeSession[];
 } {
   const nowIso = new Date().toISOString();
-  const today = nowIso.slice(0, 10);
+  const today = getTodayLocalDateString();
 
   const attendance: AttendanceSession[] = [
     {

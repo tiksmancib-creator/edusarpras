@@ -298,6 +298,11 @@ async function pushToSupabase(
 
   if (!response.ok) {
     const text = await response.text().catch(() => '');
+    if (text.includes('edusarpas_sync_entity_type_check')) {
+      throw new Error(
+        'Constraint tabel Supabase masih versi lama. Jalankan ulang SQL terbaru (Salin SQL) di SQL Editor Supabase agar data siswa, absensi, jurnal & keaktifan dapat disinkronkan.',
+      );
+    }
     throw new Error(`Supabase push gagal (${response.status}): ${text || response.statusText}`);
   }
 }

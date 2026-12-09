@@ -18,9 +18,6 @@ export function useAutoSync(isOnline: boolean, isDbReady: boolean) {
     const paired = tryConsumePairingUrl();
     return paired ?? loadSyncConfig();
   });
-  const [pairedBanner, setPairedBanner] = useState<boolean>(() =>
-    Boolean(typeof window !== 'undefined' && isSyncConfigured(loadSyncConfig())),
-  );
   const [syncState, setSyncState] = useState<SyncState>(() =>
     isSyncConfigured(config) ? 'idle' : 'disabled',
   );
@@ -129,8 +126,6 @@ export function useAutoSync(isOnline: boolean, isDbReady: boolean) {
     pendingCount,
     lastSyncedAt: lastSuccessMeta?.value ?? null,
     lastError,
-    pairedNotice: pairedBanner,
-    dismissPairedNotice: () => setPairedBanner(false),
     syncNow,
     updateSyncConfig: updateConfig,
   };

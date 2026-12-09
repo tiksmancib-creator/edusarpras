@@ -75,6 +75,12 @@ export function shiftIsoByDays(isoString: string, days: number): string {
   return date.toISOString();
 }
 
+export function getTodayLocalDateString(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 export function hoursFromNowIso(hours: number): string {
   return new Date(Date.now() + hours * 3600000).toISOString();
 }

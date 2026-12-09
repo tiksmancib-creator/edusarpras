@@ -15,6 +15,7 @@ import {
   Student,
 } from '../../types/school';
 import { Rombel } from '../../types/task';
+import { getTodayLocalDateString } from '../../utils/dateUtils';
 import { exportRombelRecapExcel } from '../../utils/excelUtils';
 
 interface ActivityGradesPanelProps {
@@ -60,7 +61,8 @@ export const ActivityGradesPanel: React.FC<ActivityGradesPanelProps> = ({
   const [selectedSessionId, setSelectedSessionId] = useState<string>('');
   const [showNewSession, setShowNewSession] = useState(false);
   const [newTitle, setNewTitle] = useState('');
-  const [newDate, setNewDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newDate, setNewDate] = useState(() => getTodayLocalDateString());
+  const [scoreDrafts, setScoreDrafts] = useState<Record<string, string>>({});
 
   const rombelStudents = useMemo(
     () =>
@@ -371,7 +373,7 @@ export const ActivityGradesPanel: React.FC<ActivityGradesPanelProps> = ({
 
                     <div className="flex flex-wrap items-center gap-2">
                       {/* Preset cepat */}
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {QUICK_SCORES.map((val) => (
                           <button
                             key={val}
@@ -379,7 +381,7 @@ export const ActivityGradesPanel: React.FC<ActivityGradesPanelProps> = ({
                             onClick={() => {
                               void onSetStudentGrade(activeSession.id, stu.id, val);
                             }}
-                            className={`rounded-lg border px-2 py-1 text-xs font-bold tabular-nums transition ${
+                            className={`min-h-[38px] rounded-xl border px-2.5 py-1.5 text-xs font-bold tabular-nums transition active:scale-[0.97] sm:min-h-0 sm:rounded-lg sm:px-2 sm:py-1 ${
                               score === val
                                 ? 'border-indigo-600 bg-indigo-600 text-white'
                                 : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'
@@ -397,7 +399,7 @@ export const ActivityGradesPanel: React.FC<ActivityGradesPanelProps> = ({
                               Math.min(100, (score ?? 75) + 5),
                             );
                           }}
-                          className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
+                          className="min-h-[38px] rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 sm:min-h-0 sm:rounded-lg sm:px-2 sm:py-1"
                           title="Tambah +5 poin"
                         >
                           +5
@@ -408,20 +410,35 @@ export const ActivityGradesPanel: React.FC<ActivityGradesPanelProps> = ({
                         type="number"
                         min={0}
                         max={100}
-                        value={score ?? ''}
+                        value={
+                          scoreDrafts[`${activeSession.id}:${stu.id}`] ??
+                          (score !== undefined ? String(score) : '')
+                        }
                         onChange={(e) => {
                           const raw = e.target.value;
+                          const key = `${activeSession.id}:${stu.id}`;
+                          setScoreDrafts((prev) => ({ ...prev, [key]: raw }));
                           if (raw === '') return;
                           const num = Number(raw);
                           if (!Number.isNaN(num)) {
                             void onSetStudentGrade(activeSession.id, stu.id, num);
                           }
                         }}
+                        onBlur={() => {
+                          const key = `${activeSession.id}:${stu.id}`;
+                          setScoreDrafts((prev) => {
+                            if (!(key in prev)) return prev;
+                            const next = { ...prev };
+                            delete next[key];
+                            return next;
+                          });
+                        }}
                         placeholder="0-100"
-                        className="w-20 rounded-xl border border-slate-300 px-2.5 py-1.5 text-center text-sm font-bold tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="w-24 rounded-xl border border-slate-300 px-2.5 py-2 text-center text-base font-bold tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none sm:w-20 sm:py-1.5 sm:text-sm"
                       />
 
                       <input
+                        key={`${activeSession.id}-${stu.id}-${entry?.note ?? ''}`}
                         type="text"
                         defaultValue={entry?.note ?? ''}
                         onBlur={(e) => {
@@ -436,7 +453,7 @@ export const ActivityGradesPanel: React.FC<ActivityGradesPanelProps> = ({
                           }
                         }}
                         placeholder="Catatan keaktifan"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-40"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-40 sm:py-1.5 sm:text-xs"
                       />
                     </div>
                   </div>
@@ -448,7 +465,54 @@ export const ActivityGradesPanel: React.FC<ActivityGradesPanelProps> = ({
       ) : (
         /* Rekap Nilai Rata-Rata & Kehadiran */
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-soft">
-          <div className="overflow-x-auto">
+          {/* Tampilan Kartu Mobile (bebas scroll samping) */}
+          <div className="divide-y divide-slate-100 sm:hidden">
+            {recapRows.map((row, idx) => (
+              <div key={row.student.id} className="flex items-center justify-between gap-3 p-3.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-slate-900">
+                    {idx + 1}. {row.student.name}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                    <span>NIS: {row.student.nis}</span>
+                    <span>•</span>
+                    <span>
+                      Hadir:{' '}
+                      <strong className="text-emerald-700">
+                        {row.totalAtt > 0 ? `${row.hadir}/${row.totalAtt} (${row.attPct}%)` : '-'}
+                      </strong>
+                    </span>
+                    <span>•</span>
+                    <span>
+                      Sesi: {row.gradedCount}/{rombelSessions.length}
+                    </span>
+                  </div>
+                </div>
+                <div className="shrink-0">
+                  {row.avgScore !== null ? (
+                    <span
+                      className={`inline-flex rounded-xl px-3 py-1.5 text-sm font-extrabold tabular-nums ${
+                        row.avgScore >= 85
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : row.avgScore >= 75
+                            ? 'bg-indigo-100 text-indigo-800'
+                            : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {row.avgScore}
+                    </span>
+                  ) : (
+                    <span className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] text-slate-500">
+                      -
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Tampilan Tabel Desktop */}
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Ban } from 'lucide-react';
+import { Ban, Flame, Plus } from 'lucide-react';
 import {
   ActivityGradeSession,
   Student,
@@ -392,7 +392,7 @@ export function App() {
         onOpenDataManager={openDataManager}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col pb-24 lg:pb-10">
+      <div className="flex min-w-0 flex-1 flex-col pb-32 lg:pb-10">
         <Header
           title={headerMeta.title}
           subtitle={headerMeta.subtitle}
@@ -578,6 +578,30 @@ export function App() {
           )}
         </main>
       </div>
+
+      {/* Tombol Aksi Cepat Melayang di HP (Mode Tugas) */}
+      {activeSection === 'TASKS' && (
+        <div className="fixed bottom-20 right-3.5 z-30 flex items-center gap-2 lg:hidden">
+          <button
+            type="button"
+            onClick={() => openNewTaskModal(true)}
+            aria-label="Lapor Tugas Darurat"
+            className="inline-flex h-11 items-center gap-1.5 rounded-2xl bg-rose-600 px-3.5 text-xs font-bold text-white shadow-lg shadow-rose-600/30 transition hover:bg-rose-700 active:scale-95"
+          >
+            <Flame className="h-4 w-4" />
+            <span>Darurat</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openNewTaskModal(false)}
+            aria-label="Tambah Tugas Baru"
+            className="inline-flex h-12 items-center gap-1.5 rounded-2xl bg-indigo-600 px-4 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-700 active:scale-95"
+          >
+            <Plus className="h-5 w-5" />
+            <span>Tugas</span>
+          </button>
+        </div>
+      )}
 
       <MobileBottomNav
         activeSection={activeSection}

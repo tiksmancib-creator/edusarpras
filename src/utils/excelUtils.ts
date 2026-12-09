@@ -5,6 +5,7 @@ import {
   Student,
 } from '../types/school';
 import { Rombel } from '../types/task';
+import { getTodayLocalDateString } from './dateUtils';
 
 export interface ParsedStudentRow {
   nis: string;
@@ -236,7 +237,14 @@ export function exportRombelRecapExcel(params: {
     const gradeCols: Record<string, number | string> = {};
     for (const gSession of sortedGradeSessions) {
       if (gSession.rombelId !== student.rombelId) continue;
-      const colName = `${gSession.title} (${gSession.date})`;
+      let colName = `${gSession.title} (${gSession.date})`;
+      if (colName in gradeCols) {
+        let suffix = 2;
+        while (`${colName} #${suffix}` in gradeCols) {
+          suffix += 1;
+        }
+        colName = `${colName} #${suffix}`;
+      }
       const scoreEntry = gSession.scores[student.id];
       if (scoreEntry) {
         studentScores.push(scoreEntry.score);
@@ -287,6 +295,6 @@ export function exportRombelRecapExcel(params: {
   XLSX.utils.book_append_sheet(wb, ws, 'Rekap Siswa');
 
   const safeLabel = rombelLabel.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodayLocalDateString();
   XLSX.writeFile(wb, `Rekap_Absensi_Keaktifan_${safeLabel}_${today}.xlsx`);
 }

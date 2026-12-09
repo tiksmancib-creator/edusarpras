@@ -19,6 +19,7 @@ import {
 } from '../../types/school';
 import { Rombel } from '../../types/task';
 import { JournalDraft } from '../../hooks/useSchoolData';
+import { getTodayLocalDateString } from '../../utils/dateUtils';
 
 interface TeachingJournalPanelProps {
   rombels: Rombel[];
@@ -63,7 +64,7 @@ export const TeachingJournalPanel: React.FC<TeachingJournalPanelProps> = ({
   const [editingJournal, setEditingJournal] = useState<TeachingJournal | null>(null);
 
   const [rombelId, setRombelId] = useState('X-1');
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => getTodayLocalDateString());
   const [period, setPeriod] = useState('');
   const [meetingNumber, setMeetingNumber] = useState<string>('1');
   const [topic, setTopic] = useState('');
@@ -112,7 +113,7 @@ export const TeachingJournalPanel: React.FC<TeachingJournalPanelProps> = ({
     const info = rombels.find((r) => r.id === defaultRombel);
     setEditingJournal(null);
     setRombelId(defaultRombel);
-    setDate(new Date().toISOString().slice(0, 10));
+    setDate(getTodayLocalDateString());
     setPeriod(info?.scheduleHint ?? '');
     setMeetingNumber(
       String(journals.filter((j) => j.rombelId === defaultRombel).length + 1),

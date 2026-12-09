@@ -13,6 +13,7 @@ import {
   Student,
 } from '../../types/school';
 import { Rombel } from '../../types/task';
+import { getTodayLocalDateString } from '../../utils/dateUtils';
 import { exportRombelRecapExcel } from '../../utils/excelUtils';
 
 interface AttendancePanelProps {
@@ -65,7 +66,7 @@ export const AttendancePanel: React.FC<AttendancePanelProps> = ({
 }) => {
   const [selectedRombel, setSelectedRombel] = useState<string>('X-1');
   const [selectedDate, setSelectedDate] = useState<string>(() =>
-    new Date().toISOString().slice(0, 10),
+    getTodayLocalDateString(),
   );
   const [searchQuery, setSearchQuery] = useState('');
   const [sessionNoteDraft, setSessionNoteDraft] = useState<string | null>(null);
@@ -328,19 +329,23 @@ export const AttendancePanel: React.FC<AttendancePanelProps> = ({
                                 opt.id,
                               );
                             }}
-                            className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                            className={`flex min-h-[42px] flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-xs font-bold transition active:scale-[0.97] sm:min-h-[36px] sm:flex-row sm:gap-1 sm:px-3 ${
                               active
                                 ? opt.activeClass
                                 : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
                             }`}
                           >
-                            {opt.id}
+                            <span>{opt.id}</span>
+                            <span className="text-[10px] font-medium opacity-85 sm:hidden">
+                              {opt.label}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
 
                     <input
+                      key={`${selectedRombel}-${selectedDate}-${stu.id}-${rec?.note ?? ''}`}
                       type="text"
                       defaultValue={rec?.note ?? ''}
                       onBlur={(e) => {
@@ -350,7 +355,7 @@ export const AttendancePanel: React.FC<AttendancePanelProps> = ({
                         }
                       }}
                       placeholder="Ket. (opsional)"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-40"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-40 sm:py-1.5 sm:text-xs"
                     />
                   </div>
                 </div>
