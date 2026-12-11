@@ -3,6 +3,7 @@ import {
   CheckCheck,
   Download,
   FileSpreadsheet,
+  RotateCcw,
   Search,
   Users,
 } from 'lucide-react';
@@ -27,6 +28,12 @@ interface AttendancePanelProps {
     studentId: string,
     status: AttendanceStatus,
   ) => Promise<void>;
+  onClearStudentAttendance: (
+    rombelId: string,
+    date: string,
+    studentId: string,
+  ) => Promise<void>;
+  onRequestResetSession: (rombelId: string, date: string) => void;
   onSetStudentNote: (
     rombelId: string,
     date: string,
@@ -59,6 +66,8 @@ export const AttendancePanel: React.FC<AttendancePanelProps> = ({
   attendanceSessions,
   gradeSessions,
   onSetStudentAttendance,
+  onClearStudentAttendance,
+  onRequestResetSession,
   onSetStudentNote,
   onMarkAllPresent,
   onSaveSessionNotes,
@@ -181,6 +190,16 @@ export const AttendancePanel: React.FC<AttendancePanelProps> = ({
               <CheckCheck className="h-4 w-4" />
               Hadir Semua
             </button>
+            {Object.keys(currentSession?.records ?? {}).length > 0 && (
+              <button
+                type="button"
+                onClick={() => onRequestResetSession(selectedRombel, selectedDate)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset Sesi
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onOpenImportExcel(selectedRombel)}
@@ -276,6 +295,15 @@ export const AttendancePanel: React.FC<AttendancePanelProps> = ({
         </div>
       ) : (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-soft">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span>Ketuk ulang status yang aktif (atau ikon reset) jika salah klik.</span>
+            {summary.unmarked > 0 && (
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-700 tabular-nums">
+                Belum diabsen: {summary.unmarked} siswa
+              </span>
+            )}
+          </div>
+
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -322,13 +350,22 @@ export const AttendancePanel: React.FC<AttendancePanelProps> = ({
                             key={opt.id}
                             type="button"
                             onClick={() => {
-                              void onSetStudentAttendance(
-                                selectedRombel,
-                                selectedDate,
-                                stu.id,
-                                opt.id,
-                              );
+                              if (active) {
+                                void onClearStudentAttendance(
+                                  selectedRombel,
+                                  selectedDate,
+                                  stu.id,
+                                );
+                              } else {
+                                void onSetStudentAttendance(
+                                  selectedRombel,
+                                  selectedDate,
+                                  stu.id,
+                                  opt.id,
+                                );
+                              }
                             }}
+                            title={active ? `Batalkan status ${opt.label}` : opt.label}
                             className={`flex min-h-[42px] flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-xs font-bold transition active:scale-[0.97] sm:min-h-[36px] sm:flex-row sm:gap-1 sm:px-3 ${
                               active
                                 ? opt.activeClass
@@ -344,19 +381,38 @@ export const AttendancePanel: React.FC<AttendancePanelProps> = ({
                       })}
                     </div>
 
-                    <input
-                      key={`${selectedRombel}-${selectedDate}-${stu.id}-${rec?.note ?? ''}`}
-                      type="text"
-                      defaultValue={rec?.note ?? ''}
-                      onBlur={(e) => {
-                        const val = e.target.value;
-                        if (val !== (rec?.note ?? '')) {
-                          void onSetStudentNote(selectedRombel, selectedDate, stu.id, val);
-                        }
-                      }}
-                      placeholder="Ket. (opsional)"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-40 sm:py-1.5 sm:text-xs"
-                    />
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        key={`${selectedRombel}-${selectedDate}-${stu.id}-${rec?.note ?? ''}`}
+                        type="text"
+                        defaultValue={rec?.note ?? ''}
+                        onBlur={(e) => {
+                          const val = e.target.value;
+                          if (val !== (rec?.note ?? '')) {
+                            void onSetStudentNote(selectedRombel, selectedDate, stu.id, val);
+                          }
+                        }}
+                        placeholder="Ket. (opsional)"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base focus:border-indigo-500 focus:bg-white focus:outline-none sm:w-40 sm:py-1.5 sm:text-xs"
+                      />
+                      {currentStatus && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void onClearStudentAttendance(
+                              selectedRombel,
+                              selectedDate,
+                              stu.id,
+                            );
+                          }}
+                          title="Reset status siswa ini"
+                          aria-label={`Reset status ${stu.name}`}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 sm:h-8 sm:w-8"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
