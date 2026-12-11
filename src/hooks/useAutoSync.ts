@@ -5,7 +5,6 @@ import {
   isSyncConfigured,
   loadSyncConfig,
   performSync,
-  queueAllLocalForSync,
   saveSyncConfig,
   tryConsumePairingUrl,
 } from '../sync/syncService';
@@ -23,6 +22,7 @@ export function useAutoSync(isOnline: boolean, isDbReady: boolean) {
   );
   const [lastError, setLastError] = useState<string | null>(null);
   const inFlightRef = useRef(false);
+  const didInitialFullPullRef = useRef(false);
 
   const pendingCount = useLiveQuery(() => db.syncOutbox.count(), [], 0);
   const lastSuccessMeta = useLiveQuery(
@@ -31,8 +31,8 @@ export function useAutoSync(isOnline: boolean, isDbReady: boolean) {
     undefined,
   );
 
-  const syncNow = useCallback(
-    async (overrideConfig?: SyncConfig) => {
+  const runSync = useCallback(
+    async (overrideConfig?: SyncConfig, options?: { fullPull?: boolean }) => {
       const activeConfig = overrideConfig ?? config;
       if (!isSyncConfigured(activeConfig)) {
         setSyncState('disabled');
@@ -47,7 +47,8 @@ export function useAutoSync(isOnline: boolean, isDbReady: boolean) {
       setLastError(null);
 
       try {
-        await performSync(activeConfig);
+        await performSync(activeConfig, options);
+        didInitialFullPullRef.current = true;
         setSyncState('synced');
       } catch (err) {
         setSyncState('error');
@@ -59,10 +60,17 @@ export function useAutoSync(isOnline: boolean, isDbReady: boolean) {
     [config],
   );
 
+  const syncNow = useCallback(
+    async (overrideConfig?: SyncConfig) => {
+      await runSync(overrideConfig, { fullPull: true });
+    },
+    [runSync],
+  );
+
   const updateConfig = useCallback(
     async (nextConfig: SyncConfig) => {
-      const wasConfigured = isSyncConfigured(config);
       const saved = saveSyncConfig(nextConfig);
+      didInitialFullPullRef.current = false;
       setConfig(saved);
       setLastError(null);
 
@@ -71,19 +79,16 @@ export function useAutoSync(isOnline: boolean, isDbReady: boolean) {
         return;
       }
 
-      if (!wasConfigured) {
-        await queueAllLocalForSync();
-      }
-      await syncNow(saved);
+      await runSync(saved, { fullPull: true });
     },
-    [config, syncNow],
+    [runSync],
   );
 
-  // Sinkronisasi awal saat DB siap & online
+  // Sinkronisasi awal (full pull) saat DB siap & online
   useEffect(() => {
     if (!isDbReady || !isOnline || !isSyncConfigured(config)) return;
-    void syncNow();
-  }, [isDbReady, isOnline, config, syncNow]);
+    void runSync(undefined, { fullPull: !didInitialFullPullRef.current });
+  }, [isDbReady, isOnline, config, runSync]);
 
   // Auto-push perubahan lokal (debounce 1 detik setelah mutasi Dexie)
   useEffect(() => {
@@ -91,10 +96,10 @@ export function useAutoSync(isOnline: boolean, isDbReady: boolean) {
       return;
     }
     const timer = window.setTimeout(() => {
-      void syncNow();
+      void runSync();
     }, 1000);
     return () => window.clearTimeout(timer);
-  }, [isDbReady, isOnline, config, pendingCount, syncNow]);
+  }, [isDbReady, isOnline, config, pendingCount, runSync]);
 
   // Pull berkala setiap 15 detik saat aplikasi aktif & terlihat, serta saat kembali ke tab
   useEffect(() => {
@@ -102,13 +107,13 @@ export function useAutoSync(isOnline: boolean, isDbReady: boolean) {
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible' && navigator.onLine) {
-        void syncNow();
+        void runSync();
       }
     };
 
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible' && navigator.onLine) {
-        void syncNow();
+        void runSync();
       }
     }, 15000);
 
@@ -117,7 +122,7 @@ export function useAutoSync(isOnline: boolean, isDbReady: boolean) {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [isDbReady, config, syncNow]);
+  }, [isDbReady, config, runSync]);
 
   return {
     syncConfig: config,
