@@ -65,9 +65,14 @@ const server = http.createServer((req, res) => {
 
     let records = Object.values(workspaceMap);
     if (since) {
-      records = records.filter((rec) => rec.updated_at && rec.updated_at > since);
+      const sinceMs = Date.parse(since);
+      if (!Number.isNaN(sinceMs)) {
+        records = records.filter(
+          (rec) => rec.updated_at && Date.parse(rec.updated_at) > sinceMs,
+        );
+      }
     }
-    records.sort((a, b) => String(a.updated_at).localeCompare(String(b.updated_at)));
+    records.sort((a, b) => Date.parse(a.updated_at || 0) - Date.parse(b.updated_at || 0));
 
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ records }));
