@@ -117,6 +117,8 @@ export function App() {
     deleteStudent,
     importStudentsFromExcelRows,
     setStudentAttendance,
+    clearStudentAttendance,
+    resetAttendanceSession,
     setStudentAttendanceNote,
     markAllStudentsPresent,
     saveAttendanceSessionNotes,
@@ -170,6 +172,10 @@ export function App() {
   const [deleteTargetJournal, setDeleteTargetJournal] = useState<TeachingJournal | null>(null);
   const [deleteTargetGradeSession, setDeleteTargetGradeSession] =
     useState<ActivityGradeSession | null>(null);
+  const [resetAttendanceTarget, setResetAttendanceTarget] = useState<{
+    rombelId: string;
+    date: string;
+  } | null>(null);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [dataModalOpen, setDataModalOpen] = useState(false);
   const [dataModalTab, setDataModalTab] = useState<DataModalTab>('sync');
@@ -430,6 +436,10 @@ export function App() {
               attendanceSessions={attendanceSessions}
               gradeSessions={activityGradeSessions}
               onSetStudentAttendance={setStudentAttendance}
+              onClearStudentAttendance={clearStudentAttendance}
+              onRequestResetSession={(rombelId, date) =>
+                setResetAttendanceTarget({ rombelId, date })
+              }
               onSetStudentNote={setStudentAttendanceNote}
               onMarkAllPresent={markAllStudentsPresent}
               onSaveSessionNotes={saveAttendanceSessionNotes}
@@ -763,6 +773,24 @@ export function App() {
             void deleteActivityGradeSession(deleteTargetGradeSession.id);
           }
           setDeleteTargetGradeSession(null);
+        }}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(resetAttendanceTarget)}
+        title="Reset Absensi Pertemuan Ini?"
+        description={`Seluruh status Hadir/Sakit/Izin/Alpa dan catatan pertemuan kelas ${resetAttendanceTarget?.rombelId ?? ''} pada tanggal ${resetAttendanceTarget?.date ?? ''} akan dikosongkan.`}
+        confirmLabel="Ya, Reset Absensi"
+        variant="warning"
+        onCancel={() => setResetAttendanceTarget(null)}
+        onConfirm={() => {
+          if (resetAttendanceTarget) {
+            void resetAttendanceSession(
+              resetAttendanceTarget.rombelId,
+              resetAttendanceTarget.date,
+            );
+          }
+          setResetAttendanceTarget(null);
         }}
       />
     </div>
