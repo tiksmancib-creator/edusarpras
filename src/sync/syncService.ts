@@ -1,4 +1,5 @@
 import { db } from '../db/database';
+import { SEED_BASE_TIMESTAMP } from '../db/seed';
 import {
   ActivityGradeSession,
   AttendanceSession,
@@ -7,7 +8,6 @@ import {
 } from '../types/school';
 import {
   Rombel,
-  RombelProgressItem,
   SyncConfig,
   SyncEntityType,
   TaskItem,
@@ -173,7 +173,7 @@ export function tryConsumePairingUrl(): SyncConfig | null {
   }
 }
 
-export async function queueAllLocalForSync(): Promise<void> {
+export async function queueAllLocalForSync(includeSeedData = false): Promise<void> {
   const nowIso = new Date().toISOString();
   const [tasks, rombels, students, attendance, journals, grades] = await Promise.all([
     db.tasks.toArray(),
@@ -184,86 +184,63 @@ export async function queueAllLocalForSync(): Promise<void> {
     db.activityGradeSessions.toArray(),
   ]);
 
+  const shouldInclude = (updatedAt?: string) =>
+    includeSeedData || (Boolean(updatedAt) && updatedAt !== SEED_BASE_TIMESTAMP);
+
   const items = [
-    ...tasks.map((t) => ({
-      key: `task:${t.id}`,
-      entityType: 'task' as const,
-      entityId: t.id,
-      updatedAt: t.updatedAt || nowIso,
-    })),
-    ...rombels.map((r) => ({
-      key: `rombel:${r.id}`,
-      entityType: 'rombel' as const,
-      entityId: r.id,
-      updatedAt: r.updatedAt || nowIso,
-    })),
-    ...students.map((s) => ({
-      key: `student:${s.id}`,
-      entityType: 'student' as const,
-      entityId: s.id,
-      updatedAt: s.updatedAt || nowIso,
-    })),
-    ...attendance.map((a) => ({
-      key: `attendance:${a.id}`,
-      entityType: 'attendance' as const,
-      entityId: a.id,
-      updatedAt: a.updatedAt || nowIso,
-    })),
-    ...journals.map((j) => ({
-      key: `journal:${j.id}`,
-      entityType: 'journal' as const,
-      entityId: j.id,
-      updatedAt: j.updatedAt || nowIso,
-    })),
-    ...grades.map((g) => ({
-      key: `grade:${g.id}`,
-      entityType: 'grade' as const,
-      entityId: g.id,
-      updatedAt: g.updatedAt || nowIso,
-    })),
+    ...tasks
+      .filter((t) => shouldInclude(t.updatedAt))
+      .map((t) => ({
+        key: `task:${t.id}`,
+        entityType: 'task' as const,
+        entityId: t.id,
+        updatedAt: t.updatedAt || nowIso,
+      })),
+    ...rombels
+      .filter((r) => shouldInclude(r.updatedAt))
+      .map((r) => ({
+        key: `rombel:${r.id}`,
+        entityType: 'rombel' as const,
+        entityId: r.id,
+        updatedAt: r.updatedAt || nowIso,
+      })),
+    ...students
+      .filter((s) => shouldInclude(s.updatedAt))
+      .map((s) => ({
+        key: `student:${s.id}`,
+        entityType: 'student' as const,
+        entityId: s.id,
+        updatedAt: s.updatedAt || nowIso,
+      })),
+    ...attendance
+      .filter((a) => shouldInclude(a.updatedAt))
+      .map((a) => ({
+        key: `attendance:${a.id}`,
+        entityType: 'attendance' as const,
+        entityId: a.id,
+        updatedAt: a.updatedAt || nowIso,
+      })),
+    ...journals
+      .filter((j) => shouldInclude(j.updatedAt))
+      .map((j) => ({
+        key: `journal:${j.id}`,
+        entityType: 'journal' as const,
+        entityId: j.id,
+        updatedAt: j.updatedAt || nowIso,
+      })),
+    ...grades
+      .filter((g) => shouldInclude(g.updatedAt))
+      .map((g) => ({
+        key: `grade:${g.id}`,
+        entityType: 'grade' as const,
+        entityId: g.id,
+        updatedAt: g.updatedAt || nowIso,
+      })),
   ];
 
   if (items.length > 0) {
     await db.syncOutbox.bulkPut(items);
   }
-}
-
-function mergeClassProgress(
-  localList?: RombelProgressItem[],
-  remoteList?: RombelProgressItem[],
-  preferRemote = true,
-): RombelProgressItem[] | undefined {
-  if (!remoteList) return localList;
-  if (!localList) return remoteList;
-
-  const localMap = new Map(localList.map((item) => [item.rombelId, item]));
-  const remoteMap = new Map(remoteList.map((item) => [item.rombelId, item]));
-  const allIds = new Set([...localMap.keys(), ...remoteMap.keys()]);
-  const merged: RombelProgressItem[] = [];
-
-  for (const id of allIds) {
-    const l = localMap.get(id);
-    const r = remoteMap.get(id);
-    if (l && !r) {
-      merged.push(l);
-    } else if (r && !l) {
-      merged.push(r);
-    } else if (l && r) {
-      if (l.completed !== r.completed) {
-        const lTime = l.completedAt ? new Date(l.completedAt).getTime() : 0;
-        const rTime = r.completedAt ? new Date(r.completedAt).getTime() : 0;
-        if (lTime !== rTime) {
-          merged.push(rTime > lTime ? r : l);
-        } else {
-          merged.push(preferRemote ? r : l);
-        }
-      } else {
-        merged.push(preferRemote ? r : l);
-      }
-    }
-  }
-
-  return merged;
 }
 
 function buildSupabaseHeaders(
@@ -403,14 +380,11 @@ async function upsertSoftDeletableRecord<
   }
 }
 
-export async function performSync(config: SyncConfig): Promise<SyncRunResult> {
-  if (!isSyncConfigured(config)) {
-    throw new Error('Konfigurasi sinkronisasi belum lengkap.');
-  }
-
+async function pushOutboxItems(config: SyncConfig): Promise<number> {
   const outbox = await db.syncOutbox.toArray();
+  if (outbox.length === 0) return 0;
+
   const recordsToPush: RemoteSyncRecord[] = [];
-  const pushedKeys: string[] = [];
 
   for (const item of outbox) {
     if (item.entityType === 'task') {
@@ -425,7 +399,6 @@ export async function performSync(config: SyncConfig): Promise<SyncRunResult> {
           deleted_at: task.deletedAt ?? null,
         });
       }
-      pushedKeys.push(item.key);
     } else if (item.entityType === 'rombel') {
       const rombel = await db.rombels.get(item.entityId);
       if (rombel) {
@@ -438,7 +411,6 @@ export async function performSync(config: SyncConfig): Promise<SyncRunResult> {
           deleted_at: null,
         });
       }
-      pushedKeys.push(item.key);
     } else if (item.entityType === 'student') {
       const student = await db.students.get(item.entityId);
       if (student) {
@@ -451,7 +423,6 @@ export async function performSync(config: SyncConfig): Promise<SyncRunResult> {
           deleted_at: student.deletedAt ?? null,
         });
       }
-      pushedKeys.push(item.key);
     } else if (item.entityType === 'attendance') {
       const att = await db.attendanceSessions.get(item.entityId);
       if (att) {
@@ -464,7 +435,6 @@ export async function performSync(config: SyncConfig): Promise<SyncRunResult> {
           deleted_at: att.deletedAt ?? null,
         });
       }
-      pushedKeys.push(item.key);
     } else if (item.entityType === 'journal') {
       const journal = await db.teachingJournals.get(item.entityId);
       if (journal) {
@@ -477,7 +447,6 @@ export async function performSync(config: SyncConfig): Promise<SyncRunResult> {
           deleted_at: journal.deletedAt ?? null,
         });
       }
-      pushedKeys.push(item.key);
     } else if (item.entityType === 'grade') {
       const grade = await db.activityGradeSessions.get(item.entityId);
       if (grade) {
@@ -490,7 +459,6 @@ export async function performSync(config: SyncConfig): Promise<SyncRunResult> {
           deleted_at: grade.deletedAt ?? null,
         });
       }
-      pushedKeys.push(item.key);
     }
   }
 
@@ -500,28 +468,26 @@ export async function performSync(config: SyncConfig): Promise<SyncRunResult> {
     await pushToCustomServer(config, recordsToPush);
   }
 
-  if (pushedKeys.length > 0) {
-    // Hanya hapus key yang tidak berubah lagi selama proses push berlangsung
-    await db.transaction('rw', db.syncOutbox, async () => {
-      for (const item of outbox) {
-        const current = await db.syncOutbox.get(item.key);
-        if (current && current.updatedAt === item.updatedAt) {
-          await db.syncOutbox.delete(item.key);
-        }
+  // Hanya hapus key yang tidak berubah lagi selama proses push berlangsung
+  await db.transaction('rw', db.syncOutbox, async () => {
+    for (const item of outbox) {
+      const current = await db.syncOutbox.get(item.key);
+      if (current && current.updatedAt === item.updatedAt) {
+        await db.syncOutbox.delete(item.key);
       }
-    });
-  }
+    }
+  });
 
-  const metaPullKey = `lastPulled:${config.mode}:${config.workspaceCode}`;
-  const lastPulledMeta = await db.syncMeta.get(metaPullKey);
-  const sinceIso = lastPulledMeta?.value ?? null;
+  return outbox.length;
+}
 
-  const remoteRecords =
-    config.mode === 'supabase'
-      ? await pullFromSupabase(config, sinceIso)
-      : await pullFromCustomServer(config, sinceIso);
-
-  let maxRemoteUpdatedAt = sinceIso ?? '';
+async function applyRemoteRecords(
+  remoteRecords: RemoteSyncRecord[],
+  metaPullKey: string,
+  prevSinceIso: string | null,
+): Promise<void> {
+  let maxRemoteMs = prevSinceIso ? Date.parse(prevSinceIso) : 0;
+  if (Number.isNaN(maxRemoteMs)) maxRemoteMs = 0;
 
   await db.transaction(
     'rw',
@@ -537,8 +503,9 @@ export async function performSync(config: SyncConfig): Promise<SyncRunResult> {
     ],
     async () => {
       for (const rec of remoteRecords) {
-        if (rec.updated_at && rec.updated_at > maxRemoteUpdatedAt) {
-          maxRemoteUpdatedAt = rec.updated_at;
+        const recMs = rec.updated_at ? Date.parse(rec.updated_at) : 0;
+        if (!Number.isNaN(recMs) && recMs > maxRemoteMs) {
+          maxRemoteMs = recMs;
         }
 
         const outboxKey = `${rec.entity_type}:${rec.entity_id}`;
@@ -548,32 +515,9 @@ export async function performSync(config: SyncConfig): Promise<SyncRunResult> {
         }
 
         if (rec.entity_type === 'task') {
-          const remoteTask = rec.payload as TaskItem;
-          if (rec.deleted_at && !remoteTask.deletedAt) {
-            remoteTask.deletedAt = rec.deleted_at;
-          }
-          const localTask = await db.tasks.get(rec.entity_id);
-
-          if (!localTask) {
-            await db.tasks.put(remoteTask);
-          } else {
-            const remoteMs = new Date(remoteTask.updatedAt || rec.updated_at).getTime();
-            const localMs = new Date(localTask.updatedAt).getTime();
-
-            if (remoteMs >= localMs) {
-              const mergedProgress =
-                remoteTask.context === 'INFORMATIKA' && localTask.context === 'INFORMATIKA'
-                  ? mergeClassProgress(localTask.classProgress, remoteTask.classProgress, true)
-                  : remoteTask.classProgress;
-
-              await db.tasks.put({
-                ...remoteTask,
-                classProgress: mergedProgress,
-              });
-            }
-          }
+          await upsertSoftDeletableRecord(db.tasks, rec);
         } else if (rec.entity_type === 'rombel') {
-          const remoteRombel = rec.payload as Rombel;
+          const remoteRombel = { ...(rec.payload as Rombel) };
           const localRombel = await db.rombels.get(rec.entity_id);
           if (!localRombel) {
             await db.rombels.put(remoteRombel);
@@ -596,15 +540,74 @@ export async function performSync(config: SyncConfig): Promise<SyncRunResult> {
       }
 
       const nowIso = new Date().toISOString();
-      if (maxRemoteUpdatedAt) {
-        await db.syncMeta.put({ key: metaPullKey, value: maxRemoteUpdatedAt });
+      if (maxRemoteMs > 0) {
+        await db.syncMeta.put({
+          key: metaPullKey,
+          value: new Date(maxRemoteMs).toISOString(),
+        });
       }
       await db.syncMeta.put({ key: 'lastSuccessAt', value: nowIso });
     },
   );
+}
+
+export async function performSync(
+  config: SyncConfig,
+  options?: { fullPull?: boolean },
+): Promise<SyncRunResult> {
+  if (!isSyncConfigured(config)) {
+    throw new Error('Konfigurasi sinkronisasi belum lengkap.');
+  }
+
+  const metaPullKey = `lastPulled:${config.mode}:${config.workspaceCode}`;
+  const lastPulledMeta = await db.syncMeta.get(metaPullKey);
+
+  // Pada sync pertama di perangkat/workspace ini, tarik dulu data server agar seed lokal tidak menimpa data/penghapusan server
+  if (!lastPulledMeta) {
+    const initialRemote =
+      config.mode === 'supabase'
+        ? await pullFromSupabase(config, null)
+        : await pullFromCustomServer(config, null);
+
+    if (initialRemote.length === 0) {
+      await queueAllLocalForSync(true);
+    } else {
+      await applyRemoteRecords(initialRemote, metaPullKey, null);
+    }
+
+    const pushed = await pushOutboxItems(config);
+    const nowIso = new Date().toISOString();
+    if (initialRemote.length === 0) {
+      await db.syncMeta.put({ key: metaPullKey, value: nowIso });
+      await db.syncMeta.put({ key: 'lastSuccessAt', value: nowIso });
+    }
+    return {
+      pushed,
+      pulled: initialRemote.length,
+      syncedAt: nowIso,
+    };
+  }
+
+  // Sync rutin: push perubahan lokal lalu pull perubahan server (dengan overlap 5 menit agar aman terhadap beda jam antar perangkat)
+  const pushed = await pushOutboxItems(config);
+
+  let sinceIso: string | null = null;
+  if (!options?.fullPull && lastPulledMeta.value) {
+    const parsedMs = Date.parse(lastPulledMeta.value);
+    if (!Number.isNaN(parsedMs)) {
+      sinceIso = new Date(Math.max(0, parsedMs - 5 * 60 * 1000)).toISOString();
+    }
+  }
+
+  const remoteRecords =
+    config.mode === 'supabase'
+      ? await pullFromSupabase(config, sinceIso)
+      : await pullFromCustomServer(config, sinceIso);
+
+  await applyRemoteRecords(remoteRecords, metaPullKey, lastPulledMeta.value);
 
   return {
-    pushed: pushedKeys.length,
+    pushed,
     pulled: remoteRecords.length,
     syncedAt: new Date().toISOString(),
   };
