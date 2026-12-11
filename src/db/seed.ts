@@ -14,6 +14,8 @@ import {
 
 const SEED_FLAG_KEY = 'edusarpas_taskflow_seeded_v1';
 const ACADEMIC_SEED_FLAG_KEY = 'edusarpas_academic_seeded_v1';
+// Timestamp tetap di masa lalu agar seed bawaan di perangkat baru tidak menimpa penghapusan/editan perangkat lama saat sync
+export const SEED_BASE_TIMESTAMP = '2026-01-01T00:00:00.000Z';
 
 export const DEFAULT_ROMBELS: Rombel[] = [
   { id: 'X-1', name: 'X-1', grade: 'X', order: 1, scheduleHint: 'Senin 07:30 • Lab 1' },
@@ -48,8 +50,8 @@ export function buildRombelProgressByPreset(
   }));
 }
 
-export function createSeedTasks(): TaskItem[] {
-  const nowIso = new Date().toISOString();
+export function createSeedTasks(timestampIso: string = SEED_BASE_TIMESTAMP): TaskItem[] {
+  const nowIso = timestampIso;
 
   // 14 kelas dengan 8 selesai (6 kelas X + 2 kelas XI) agar terlihat matriks progres 8/14 (57%)
   const completed14Ids = new Set(['X-1', 'X-2', 'X-3', 'X-4', 'X-5', 'X-6', 'XI-1', 'XI-2']);
@@ -250,14 +252,14 @@ export function createSeedTasks(): TaskItem[] {
       dueAt: hoursFromNowIso(-24),
       location: 'Lab Komputer 2',
       createdAt: hoursFromNowIso(-120),
-      updatedAt: hoursFromNowIso(-20),
+      updatedAt: nowIso,
       completedAt: hoursFromNowIso(-20),
     },
   ];
 }
 
-export function createSeedStudents(): Student[] {
-  const nowIso = new Date().toISOString();
+export function createSeedStudents(timestampIso: string = SEED_BASE_TIMESTAMP): Student[] {
+  const nowIso = timestampIso;
   const sample: Array<{ id: string; nis: string; name: string; rombelId: string; gender: 'L' | 'P' }> = [
     { id: 'stu-x1-1', nis: '20261001', name: 'Aditya Pratama', rombelId: 'X-1', gender: 'L' },
     { id: 'stu-x1-2', nis: '20261002', name: 'Aisyah Putri Maharani', rombelId: 'X-1', gender: 'P' },
@@ -280,12 +282,14 @@ export function createSeedStudents(): Student[] {
   }));
 }
 
-export function createSeedAcademicRecords(): {
+export function createSeedAcademicRecords(
+  timestampIso: string = SEED_BASE_TIMESTAMP,
+): {
   attendance: AttendanceSession[];
   journals: TeachingJournal[];
   grades: ActivityGradeSession[];
 } {
-  const nowIso = new Date().toISOString();
+  const nowIso = timestampIso;
   const today = getTodayLocalDateString();
 
   const attendance: AttendanceSession[] = [
@@ -348,22 +352,26 @@ export function createSeedAcademicRecords(): {
 export async function ensureDatabaseSeeded(): Promise<void> {
   const rombelCount = await db.rombels.count();
   if (rombelCount === 0) {
-    await db.rombels.bulkPut(DEFAULT_ROMBELS);
+    await db.rombels.bulkPut(
+      DEFAULT_ROMBELS.map((r) => ({ ...r, updatedAt: SEED_BASE_TIMESTAMP })),
+    );
   }
 
   const alreadySeeded = localStorage.getItem(SEED_FLAG_KEY) === 'true';
   const taskCount = await db.tasks.count();
 
   if (!alreadySeeded && taskCount === 0) {
-    await db.tasks.bulkPut(createSeedTasks());
+    await db.tasks.bulkPut(createSeedTasks(SEED_BASE_TIMESTAMP));
     localStorage.setItem(SEED_FLAG_KEY, 'true');
   }
 
   const academicSeeded = localStorage.getItem(ACADEMIC_SEED_FLAG_KEY) === 'true';
   const studentCount = await db.students.count();
   if (!academicSeeded && studentCount === 0) {
-    const students = createSeedStudents();
-    const { attendance, journals, grades } = createSeedAcademicRecords();
+    const students = createSeedStudents(SEED_BASE_TIMESTAMP);
+    const { attendance, journals, grades } = createSeedAcademicRecords(
+      SEED_BASE_TIMESTAMP,
+    );
     await db.transaction(
       'rw',
       db.students,
@@ -384,9 +392,9 @@ export async function ensureDatabaseSeeded(): Promise<void> {
 export async function resetToSeedData(): Promise<void> {
   const nowIso = new Date().toISOString();
   const seededRombels = DEFAULT_ROMBELS.map((r) => ({ ...r, updatedAt: nowIso }));
-  const seededTasks = createSeedTasks();
-  const seededStudents = createSeedStudents();
-  const { attendance, journals, grades } = createSeedAcademicRecords();
+  const seededTasks = createSeedTasks(nowIso);
+  const seededStudents = createSeedStudents(nowIso);
+  const { attendance, journals, grades } = createSeedAcademicRecords(nowIso);
 
   await db.transaction(
     'rw',
